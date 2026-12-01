@@ -15,8 +15,8 @@ function cleanRecord(row) {
   const blind = String(row.blind || "").trim().toUpperCase();
   const species = String(row.species || "").trim();
   const harvest = Number(row.harvest);
-  if (!/^\\d{4}-\\d{2}$/.test(season)) throw new Error("Invalid season");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) throw new Error("Invalid date");
+  if (!/^\d{4}-\d{2}$/.test(season)) throw new Error("Invalid season");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Invalid date");
   if (!blind || blind.length > 20) throw new Error("Invalid blind");
   if (!species || species.length > 40) throw new Error("Invalid species");
   if (!Number.isInteger(harvest) || harvest < 0 || harvest > 500) throw new Error("Invalid harvest count");
@@ -27,8 +27,8 @@ function cleanHunterCount(row) {
   const season = String(row.season || "").trim();
   const date = String(row.date || "").trim();
   const hunters = Number(row.hunters);
-  if (!/^\\d{4}-\\d{2}$/.test(season)) throw new Error("Invalid hunter-count season");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) throw new Error("Invalid hunter-count date");
+  if (!/^\d{4}-\d{2}$/.test(season)) throw new Error("Invalid hunter-count season");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Invalid hunter-count date");
   if (!Number.isInteger(hunters) || hunters < 0 || hunters > 1000) throw new Error("Invalid hunter count");
   return { season, date, hunters };
 }
