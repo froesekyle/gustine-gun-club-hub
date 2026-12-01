@@ -30,7 +30,7 @@ function dateISO(v){
  return null;
 }
 function seasonFor(iso){const [y,m]=iso.split("-").map(Number),start=m>=7?y:y-1;return start+"-"+String((start+1)%100).padStart(2,"0");}
-function sheetName(iso){const [y,m,d]=iso.split("-").map(Number);return m+"-"+d+"-"+String(y).slice(-2);}
+function sheetName(iso){const [y,m,d]=iso.split("-").map(Number);return m+"-"+String(d).padStart(2,"0")+"-"+String(y).slice(-2);}
 function titleSpecies(s){const map={"GADWALL":"Gadwall","MALLARD":"Mallard","SPOONBILL":"Spoonbill","SPRIG":"Sprig","TEAL":"Teal","CINNAMON TEAL":"Cinnamon Teal","WIDGEON":"Widgeon","MISC":"Misc","GOOSE":"Goose"};return map[String(s||"").trim().toUpperCase()]||String(s||"").trim();}
 function parseBook(wb){
  const totals=wb.Sheets["Season Totals"];if(!totals)throw Error('The workbook is missing the "Season Totals" sheet.');
