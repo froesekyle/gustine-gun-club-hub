@@ -264,10 +264,7 @@ $('exportSeasonCsv')?.addEventListener('click',exportSeasonCSV);
 /* Shared database sync. The JSON file remains as a full-history fallback. */
 (async function syncGustineSharedData(){
   const api='https://gustine-gun-club-api.froese-kyle.workers.dev';
-  const hero=document.querySelector('.hero');
-  let badge=document.getElementById('sharedDataStatus');
-  if(!badge&&hero){badge=document.createElement('div');badge.id='sharedDataStatus';badge.style.cssText='font-size:12px;opacity:.82;padding:2px 0 5px';hero.appendChild(badge);}
-  const say=t=>{if(badge)badge.textContent=t;};
+  const say=()=>{};
   const key=r=>[r.season,r.date,String(r.blind||'').trim().toLowerCase(),String(r.species||'').trim().toLowerCase()].join('|');
   const addUnique=rows=>{const seen=new Set(HARVEST.map(key));for(const r of rows){const x={season:String(r.season||''),date:String(r.date||''),blind:String(r.blind||''),species:String(r.species||''),harvest:Number(r.harvest)};if(!x.season||!x.date||!x.blind||!x.species||!Number.isFinite(x.harvest)||x.harvest<0)continue;const k=key(x);if(!seen.has(k)){HARVEST.push(x);seen.add(k);}}};
   try{
