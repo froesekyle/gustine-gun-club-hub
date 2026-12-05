@@ -325,6 +325,7 @@ $('exportSeasonCsv')?.addEventListener('click',exportSeasonCSV);
     }
     say('Shared club data connected · '+HARVEST.length.toLocaleString()+' harvest records loaded');
   }catch(error){
+    GUSTINE_SHARED_DATA_READY=true;
     console.error('Shared database sync failed:',error);
     const seasons=[...new Set(HARVEST.map(r=>r.season))].sort();
     const species=[...new Set(HARVEST.map(r=>r.species))].sort();
