@@ -33,6 +33,17 @@ function cleanHunterCount(row) {
   return { season, date, hunters };
 }
 
+function cleanBlindHunterCount(row) {
+  const season = String(row.season || "").trim();
+  const date = String(row.date || "").trim();
+  const blind = String(row.blind || "").trim().toUpperCase();
+  const hunters = Number(row.hunters);
+  if (!/^\d{4}-\d{2}$/.test(season)) throw new Error("Invalid blind-hunter season");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Invalid blind-hunter date");
+  if (!blind || blind.length > 20) throw new Error("Invalid blind-hunter blind");
+  if (!Number.isInteger(hunters) || hunters < 0 || hunters > 1000) throw new Error("Invalid per-blind hunter count");
+  return { season, date, blind, hunters };
+}
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -46,6 +57,14 @@ export default {
       return json({ records: result.results || [] });
     }
 
+    if (request.method === "GET" && url.pathname === "/api/blind-hunters") {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS blind_hunter_counts (season TEXT NOT NULL, date TEXT NOT NULL, blind TEXT NOT NULL, hunters INTEGER NOT NULL CHECK (hunters >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (season,date,blind))").run();
+      const season = url.searchParams.get("season");
+      const result = season
+        ? await env.DB.prepare("SELECT season,date,blind,hunters FROM blind_hunter_counts WHERE season=? ORDER BY date,blind").bind(season).all()
+        : await env.DB.prepare("SELECT season,date,blind,hunters FROM blind_hunter_counts ORDER BY date,blind").all();
+      return json({ blind_hunters: result.results || [] });
+    }
     if (request.method === "GET" && url.pathname === "/api/hunters") {
       const season = url.searchParams.get("season");
       const result = season
@@ -62,13 +81,15 @@ export default {
       try { body = await request.json(); } catch { return json({ error: "Request body must be JSON" }, 400); }
       const rawRecords = body && Array.isArray(body.records) ? body.records : [];
       const rawHunters = body && Array.isArray(body.hunters) ? body.hunters : [];
-      if (!body || rawRecords.length > 10000 || rawHunters.length > 1000 || (!rawRecords.length && !rawHunters.length)) {
+      const rawBlindHunters = body && Array.isArray(body.blind_hunters) ? body.blind_hunters : [];
+      if (!body || rawRecords.length > 10000 || rawHunters.length > 1000 || rawBlindHunters.length > 10000 || (!rawRecords.length && !rawHunters.length && !rawBlindHunters.length)) {
         return json({ error: "Send records and/or hunters arrays within the allowed limits" }, 400);
       }
-      let records, hunters;
+      let records, hunters, blindHunters;
       try {
         records = rawRecords.map(cleanRecord);
         hunters = rawHunters.map(cleanHunterCount);
+        blindHunters = rawBlindHunters.map(cleanBlindHunterCount);
       } catch (error) { return json({ error: error.message }, 400); }
       const statements = records.map(r => env.DB.prepare(
         "INSERT INTO harvest_records (season,date,blind,species,harvest,updated_at) VALUES (?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(season,date,blind,species) DO UPDATE SET harvest=excluded.harvest,updated_at=CURRENT_TIMESTAMP"
@@ -76,9 +97,12 @@ export default {
       const hunterStatements = hunters.map(r => env.DB.prepare(
         "INSERT INTO hunter_counts (season,date,hunters,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(season,date) DO UPDATE SET hunters=excluded.hunters,updated_at=CURRENT_TIMESTAMP"
       ).bind(r.season, r.date, r.hunters));
-      const allStatements = [...statements, ...hunterStatements];
+      const blindHunterStatements = blindHunters.map(r => env.DB.prepare(
+        "INSERT INTO blind_hunter_counts (season,date,blind,hunters,updated_at) VALUES (?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(season,date,blind) DO UPDATE SET hunters=excluded.hunters,updated_at=CURRENT_TIMESTAMP"
+      ).bind(r.season, r.date, r.blind, r.hunters));
+      const allStatements = [...statements, ...hunterStatements, ...blindHunterStatements];
       for (let i = 0; i < allStatements.length; i += 100) await env.DB.batch(allStatements.slice(i, i + 100));
-      return json({ ok: true, received: records.length, hunter_days_received: hunters.length });
+      return json({ ok: true, received: records.length, hunter_days_received: hunters.length, blind_hunter_counts_received: blindHunters.length });
     }
 
     return json({ error: "Not found" }, 404);
