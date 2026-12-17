@@ -97,6 +97,7 @@ export default {
       const hunterStatements = hunters.map(r => env.DB.prepare(
         "INSERT INTO hunter_counts (season,date,hunters,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(season,date) DO UPDATE SET hunters=excluded.hunters,updated_at=CURRENT_TIMESTAMP"
       ).bind(r.season, r.date, r.hunters));
+      if (blindHunters.length) await env.DB.prepare("CREATE TABLE IF NOT EXISTS blind_hunter_counts (season TEXT NOT NULL, date TEXT NOT NULL, blind TEXT NOT NULL, hunters INTEGER NOT NULL CHECK (hunters >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (season,date,blind))").run();
       const blindHunterStatements = blindHunters.map(r => env.DB.prepare(
         "INSERT INTO blind_hunter_counts (season,date,blind,hunters,updated_at) VALUES (?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(season,date,blind) DO UPDATE SET hunters=excluded.hunters,updated_at=CURRENT_TIMESTAMP"
       ).bind(r.season, r.date, r.blind, r.hunters));
