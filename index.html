@@ -194,9 +194,11 @@ function renderHuntHistory(){
  const date=dateSel.value;
  const rows=HARVEST.filter(r=>r.date===date&&(!season||r.season===season));
  const total=rows.reduce((s,r)=>s+r.harvest,0);
+ const huntSeason=rows[0]?.season||season;
+ const huntersOnDate=HUNTER_COUNTS_BY_DATE[(huntSeason||'')+'|'+date]||0;
  const blindTotals={},speciesTotals={},matrix={};
  rows.forEach(r=>{blindTotals[r.blind]=(blindTotals[r.blind]||0)+r.harvest;speciesTotals[r.species]=(speciesTotals[r.species]||0)+r.harvest;(matrix[r.blind]??={})[r.species]=((matrix[r.blind]||{})[r.species]||0)+r.harvest;});
- $('historyStats').innerHTML=`<div class="stat"><div class="big">${total.toLocaleString()}</div><div class="small">Harvest on selected date</div></div><div class="stat"><div class="big">${Object.keys(blindTotals).length}</div><div class="small">Blinds with recorded harvest</div></div><div class="stat"><div class="big">${Object.keys(speciesTotals).length}</div><div class="small">Species recorded</div></div><div class="stat"><div class="big">${date||'—'}</div><div class="small">Selected hunt date</div></div>`;
+ $('historyStats').innerHTML=`<div class="stat"><div class="big">${total.toLocaleString()}</div><div class="small">Harvest on selected date</div></div><div class="stat"><div class="big">${huntersOnDate||'—'}</div><div class="small">Hunters on selected date</div></div><div class="stat"><div class="big">${Object.keys(blindTotals).length}</div><div class="small">Blinds with recorded harvest</div></div><div class="stat"><div class="big">${Object.keys(speciesTotals).length}</div><div class="small">Species recorded</div></div><div class="stat"><div class="big">${date||'—'}</div><div class="small">Selected hunt date</div></div>`;
  const bRows=Object.entries(blindTotals).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],undefined,{numeric:true}));
  $('historyBlinds').innerHTML=bRows.length?`<table><thead><tr><th>Blind</th><th>Harvest</th><th>Species detail</th></tr></thead><tbody>${bRows.map(([b,n])=>`<tr><td>${b}</td><td><b>${n}</b></td><td>${Object.entries(matrix[b]).sort((a,b)=>b[1]-a[1]).map(([sp,v])=>`${sp}: ${v}`).join(' · ')}</td></tr>`).join('')}</tbody></table>`:'<p class="note">No harvest records for this date.</p>';
  const sRows=Object.entries(speciesTotals).sort((a,b)=>b[1]-a[1]);
