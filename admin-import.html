@@ -43,14 +43,22 @@ function parseBook(wb){
   dates.push({date,ducks,hunters,season:seasonFor(date)});
  }
  if(!dates.length)throw Error("No actual hunt dates with official hunter counts were found on Season Totals.");
- const records=[],audit=[];
+ const records=[],blindHunterCounts=[],audit=[];
  for(const day of dates){
   const name=sheetName(day.date),sheet=wb.Sheets[name];if(!sheet)throw Error("Missing daily sheet: "+name);
   const grid=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null});
   const header=(grid[2]||[]).slice(1,10).map(titleSpecies);
+  const hunterCol=(grid[2]||[]).findIndex(v=>String(v??"").trim()==="#");
+  if(hunterCol<0)throw Error("Daily sheet "+name+" is missing the # hunter-count column.");
   let daySum=0;
   for(let i=3;i<Math.min(grid.length-1,78);i++){
    const row=grid[i]||[],blind=String(row[0]??"").trim();if(!blind)continue;
+   const rawBlindHunters=row[hunterCol];
+   if(rawBlindHunters!==null&&rawBlindHunters!==undefined&&String(rawBlindHunters).trim()!==""){
+    const blindHunters=Number(rawBlindHunters);
+    if(!Number.isInteger(blindHunters)||blindHunters<0||blindHunters>1000)throw Error("Invalid hunter count on "+day.date+", blind "+blind);
+    if(blindHunters>0)blindHunterCounts.push({season:day.season,date:day.date,blind:blind.toUpperCase(),hunters:blindHunters});
+   }
    for(let j=1;j<=9;j++){
     const n=Number(row[j]||0);if(!Number.isFinite(n)||n<0||!Number.isInteger(n))throw Error("Invalid harvest on "+day.date+", blind "+blind);
     if(n>0){records.push({season:day.season,date:day.date,blind:blind.toUpperCase(),species:header[j-1],harvest:n});daySum+=n;}
@@ -59,7 +67,7 @@ function parseBook(wb){
   if(daySum!==day.ducks)throw Error(day.date+": Season Totals says "+day.ducks+" ducks, but the daily sheet sums to "+daySum+". Nothing has been imported.");
   audit.push({...day,calculated:daySum});
  }
- return {records,hunters:dates.map(d=>({season:d.season,date:d.date,hunters:d.hunters})),audit};
+ return {records,hunters:dates.map(d=>({season:d.season,date:d.date,hunters:d.hunters})),blindHunters:blindHunterCounts,audit};
 }
 $("workbook").addEventListener("change",()=>{$("preview").disabled=!$("workbook").files.length;$("import").disabled=true;parsed=null;$("summary").innerHTML="";$("status").textContent="Workbook selected. Click Read and validate workbook.";});
 $("preview").onclick=async()=>{
@@ -72,18 +80,18 @@ $("preview").onclick=async()=>{
 $("key").addEventListener("input",()=>{$("import").disabled=!(parsed&&$("key").value.trim());});
 $("import").onclick=async()=>{
  if(!parsed)return;const key=$("key").value.trim();if(!key)return;
- $("import").disabled=true;$("preview").disabled=true;let sent=0,hunterDays=0;
+ $("import").disabled=true;$("preview").disabled=true;let sent=0,hunterDays=0,blindHunterRows=0;
  try{
   const size=500,total=parsed.records.length;
   for(let i=0;i<total;i+=size){
-   const body={records:parsed.records.slice(i,i+size),hunters:i===0?parsed.hunters:[]};
+   const body={records:parsed.records.slice(i,i+size),hunters:i===0?parsed.hunters:[],blind_hunters:i===0?parsed.blindHunters:[]};
    const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","X-Admin-Key":key},body:JSON.stringify(body)});
    const result=await response.json().catch(()=>({}));
    if(!response.ok)throw Error("Batch "+(Math.floor(i/size)+1)+" failed ("+response.status+"): "+(result.error||"Unknown error"));
-   sent+=body.records.length;if(i===0)hunterDays=body.hunters.length;
-   $("status").textContent="Uploaded "+sent.toLocaleString()+" of "+total.toLocaleString()+" harvest records; "+hunterDays+" official hunter-day counts saved…";
+   sent+=body.records.length;if(i===0){hunterDays=body.hunters.length;blindHunterRows=body.blind_hunters.length;}
+   $("status").textContent="Uploaded "+sent.toLocaleString()+" of "+total.toLocaleString()+" harvest records; "+hunterDays+" official hunter-day counts and "+blindHunterRows+" blind hunter counts saved…";
   }
-  $("status").textContent="SUCCESS. Uploaded "+sent.toLocaleString()+" harvest records and "+hunterDays+" official hunter-day counts. Matching records were updated rather than duplicated. Refresh the club dashboard to see the shared data.";
+  $("status").textContent="SUCCESS. Uploaded "+sent.toLocaleString()+" harvest records, "+hunterDays+" official hunter-day counts, and "+blindHunterRows+" per-blind hunter counts. Matching records were updated rather than duplicated. Refresh the club dashboard to see the shared data.";
  }catch(e){$("status").textContent="Import stopped after "+sent.toLocaleString()+" records. "+e.message+" You can safely run the import again; matching records are updated.";}
  finally{$("preview").disabled=false;$("import").disabled=!parsed||!$("key").value.trim();}
 };
