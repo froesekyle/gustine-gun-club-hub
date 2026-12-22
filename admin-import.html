@@ -60,7 +60,12 @@ function parseBook(wb){
     if(blindHunters>0)blindHunterCounts.push({season:day.season,date:day.date,blind:blind.toUpperCase(),hunters:blindHunters});
    }
    for(let j=1;j<=9;j++){
-    const n=Number(row[j]||0);if(!Number.isFinite(n)||n<0||!Number.isInteger(n))throw Error("Invalid harvest on "+day.date+", blind "+blind);
+    const rawHarvest=row[j];if(rawHarvest===null||rawHarvest===undefined||String(rawHarvest).trim()==="")continue;const n=Number(rawHarvest);
+    // Club workbooks may contain text annotations (for example "bwt") in species cells.
+    // Ignore nonnumeric annotations; the date-level total audit below still prevents an
+    // import if any actual harvest count is missing from the numeric species cells.
+    if(!Number.isFinite(n))continue;
+    if(n<0||!Number.isInteger(n))throw Error("Invalid harvest on "+day.date+", blind "+blind);
     if(n>0){records.push({season:day.season,date:day.date,blind:blind.toUpperCase(),species:header[j-1],harvest:n});daySum+=n;}
    }
   }
